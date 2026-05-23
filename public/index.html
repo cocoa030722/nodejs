@@ -62,11 +62,76 @@
     #toast.show { opacity: 1; }
 
     .empty { color: #999; font-size: 0.9rem; padding: 1rem 0; }
+
+    /* ── 접속 상태 배너 ── */
+    .status-bar {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+      padding: 0.9rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .status-bar h2 { font-size: 0.9rem; color: #555; margin-right: 0.25rem; flex-shrink: 0; }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.28rem 0.75rem;
+      border-radius: 999px;
+      background: #eee;
+      color: #555;
+      transition: background .3s, color .3s;
+    }
+    .status-chip .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #aaa;
+      flex-shrink: 0;
+      transition: background .3s;
+    }
+    .status-chip.ok  { background: #e6f9ef; color: #1a7f4b; }
+    .status-chip.ok  .dot { background: #22c55e; }
+    .status-chip.err { background: #fdecea; color: #b91c1c; }
+    .status-chip.err .dot { background: #ef4444; }
+    .status-chip.chk { background: #fef9e7; color: #92610a; }
+    .status-chip.chk .dot { background: #f59e0b; animation: blink 1s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    .status-bar .spacer { flex: 1; }
+    .status-bar .ts { font-size: 0.75rem; color: #aaa; flex-shrink: 0; }
+    #btnRefresh {
+      background: none;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 0.28rem 0.75rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: #555;
+      flex-shrink: 0;
+    }
+    #btnRefresh:hover { background: #f0f0f0; }
   </style>
 </head>
 <body>
 
 <h1>Supabase · test 테이블 CRUD</h1>
+
+<!-- 접속 상태 -->
+<div class="status-bar">
+  <h2>접속 상태</h2>
+  <span class="status-chip chk" id="chipApi"><span class="dot"></span>API 서버</span>
+  <span class="status-chip chk" id="chipDb"><span class="dot"></span>데이터베이스</span>
+  <span class="status-chip chk" id="chipLatency"><span class="dot"></span>응답 속도</span>
+  <span class="spacer"></span>
+  <span class="ts" id="statusTs"></span>
+  <button id="btnRefresh" onclick="checkStatus()">새로 고침</button>
+</div>
 
 <!-- Create -->
 <div class="card">
@@ -97,6 +162,43 @@
 
 <script>
   const API = '/api/test';
+
+  /* ── 접속 상태 확인 ── */
+  function setChip(id, state, label) {
+    const el = document.getElementById(id);
+    el.className = `status-chip ${state}`;
+    el.innerHTML = `<span class="dot"></span>${label}`;
+  }
+
+  async function checkStatus() {
+    setChip('chipApi',     'chk', 'API 서버 확인 중…');
+    setChip('chipDb',      'chk', 'DB 확인 중…');
+    setChip('chipLatency', 'chk', '속도 측정 중…');
+    const start = Date.now();
+    try {
+      const res  = await fetch('/api/health');
+      const ms   = Date.now() - start;
+      const data = await res.json();
+
+      setChip('chipApi', res.ok && data.status === 'ok' ? 'ok' : 'err',
+              res.ok && data.status === 'ok' ? 'API 정상' : `API 오류 (${res.status})`);
+
+      setChip('chipDb', data.db === 'ok' ? 'ok' : 'err',
+              data.db === 'ok' ? 'DB 연결됨' : `DB 오류`);
+
+      const lState = ms < 200 ? 'ok' : ms < 600 ? 'chk' : 'err';
+      setChip('chipLatency', lState, `응답 ${ms}ms`);
+
+      document.getElementById('statusTs').textContent =
+        new Date().toLocaleTimeString('ko-KR');
+    } catch {
+      setChip('chipApi',     'err', 'API 연결 실패');
+      setChip('chipDb',      'err', 'DB 알 수 없음');
+      setChip('chipLatency', 'err', '측정 불가');
+    }
+  }
+
+  checkStatus();
 
   async function apiFetch(url, options = {}) {
     const res = await fetch(url, {

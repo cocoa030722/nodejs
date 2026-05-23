@@ -3,8 +3,17 @@ const db = require('../config/database');
 
 const router = Router();
 
-router.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
+router.get('/health', async (_req, res) => {
+  const result = { status: 'ok', db: 'unknown', timestamp: new Date().toISOString() };
+  try {
+    const { error } = await db.getClient().from('test').select('id').limit(1);
+    result.db = error ? 'error' : 'ok';
+    if (error) result.dbError = error.message;
+  } catch (err) {
+    result.db = 'error';
+    result.dbError = err.message;
+  }
+  res.json(result);
 });
 
 // Read all

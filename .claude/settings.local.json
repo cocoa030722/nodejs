@@ -11,7 +11,10 @@
       "PowerShell(New-Item *)",
       "PowerShell(Start-Sleep -Seconds 2; Invoke-RestMethod -Uri \"http://localhost:8080/api/health\" -ErrorAction SilentlyContinue)",
       "PowerShell(Start-Sleep -Seconds 3; Invoke-RestMethod -Uri \"http://localhost:8080/api/health\")",
-      "PowerShell(Invoke-RestMethod -Uri \"http://localhost:3000/api/health\")"
+      "PowerShell(Invoke-RestMethod -Uri \"http://localhost:3000/api/health\")",
+      "Bash(python3 -m json.tool)",
+      "WebFetch(domain:localhost)",
+      "Bash(kill 1008)"
     ]
   }
 }
