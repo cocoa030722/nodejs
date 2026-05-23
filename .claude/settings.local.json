@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm uninstall *)",
+      "Bash(npm install *)",
+      "Bash(node -e \"const {Pool}=require\\('pg'\\); console.log\\('pg loaded OK, version:', require\\('./node_modules/pg/package.json'\\).version\\)\")",
+      "Bash(node -e \"const {createClient}=require\\('@supabase/supabase-js'\\); console.log\\('supabase-js OK, version:', require\\('./node_modules/@supabase/supabase-js/package.json'\\).version\\)\")",
+      "Bash(npm run *)",
+      "Bash(ping -n 4 127.0.0.1)",
+      "Bash(curl *)",
+      "PowerShell(New-Item *)",
+      "PowerShell(Start-Sleep -Seconds 2; Invoke-RestMethod -Uri \"http://localhost:8080/api/health\" -ErrorAction SilentlyContinue)",
+      "PowerShell(Start-Sleep -Seconds 3; Invoke-RestMethod -Uri \"http://localhost:8080/api/health\")",
+      "PowerShell(Invoke-RestMethod -Uri \"http://localhost:3000/api/health\")"
+    ]
+  }
+}

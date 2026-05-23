@@ -1,0 +1,104 @@
+nodejs/
+  ├── src/
+  │   ├── server.js          # 서버 시작 · DB 연결 · graceful shutdown
+  │   ├── app.js             # Express 앱 설정 · 미들웨어 · 라우터
+  │   ├── config/
+  │   │   ├── index.js       # .env.{NODE_ENV} 로드 · 설정값 export
+  │   │   └── database.js    # MySQL 커넥션 풀 (connect / getPool / disconnect)
+  │   ├── routes/
+  │   │   └── index.js       # /api/health 포함 기본 라우터
+  │   ├── middlewares/
+  │   │   └── errorHandler.js
+  │   ├── controllers/
+  │   └── models/
+  ├── .env.development       # 개발 환경 변수
+  ├── .env.production        # 운영 환경 변수 (git 제외됨)
+  ├── .env.example           # 팀 공유용 템플릿
+  ├── .gitignore
+  └── package.json
+
+  환경 구분 방식
+
+  ┌────────────────┬────────────────────────────────────────────────────────────────────┐
+  │      구분      │                                방법                                │
+  ├────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 환경 변수 파일 │ NODE_ENV 값에 따라 .env.development 또는 .env.production 자동 로드 │
+  ├────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 개발 전용 기능 │ morgan 요청 로그, DB 쿼리 디버그, 에러 스택 트레이스               │
+  ├────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 실행 명령      │ npm run dev (개발) / npm start (운영)                              │
+  └────────────────┴────────────────────────────────────────────────────────────────────┘
+
+  다음 단계
+
+  cd C:\Users\user\Desktop\nodejs
+  npm install
+
+  이후 .env.development 에 DB 정보를 입력하고 npm run dev 로 시작할 수 있습니다.
+
+
+
+
+코드 변경은 완료됐습니다. 이제 PostgreSQL 서버 자체를 다른 PC에서 접근 가능하게 설정하는 방법을
+  안내합니다.
+  ⏵⏵ accept edits on (shift+tab to cycle) · esc to interrupt               ⧉ In settings.local.json
+  ---
+  변경 요약
+
+  ┌───────────┬───────────────────────────────────────┬───────────────────────────────────┐
+  │   항목    │                 이전                  │               이후                │
+  ├───────────┼───────────────────────────────────────┼───────────────────────────────────┤
+  │ 드라이버  │ mysql2                                │ pg (v8.21.0)                      │
+  ├───────────┼───────────────────────────────────────┼───────────────────────────────────┤
+  │ 기본 포트 │ 3306                                  │ 5432                              │
+  ├───────────┼───────────────────────────────────────┼───────────────────────────────────┤
+  │ Pool API  │ mysql.createPool()                    │ new Pool()                        │
+  ├───────────┼───────────────────────────────────────┼───────────────────────────────────┤
+  │ 연결 방식 │ pool.getConnection() / conn.release() │ pool.connect() / client.release() │
+  └───────────┴───────────────────────────────────────┴───────────────────────────────────┘
+
+  ---
+  PostgreSQL 서버 설정 (다른 PC에서 접속 허용)
+
+  PostgreSQL은 기본적으로 localhost만 허용합니다. 네트워크 접근을 열려면 두 파일을 수정해야 합니다.
+
+  1. postgresql.conf — 수신 IP 변경
+
+  파일 위치: C:\Program Files\PostgreSQL\<버전>\data\postgresql.conf
+
+  # 변경 전
+  listen_addresses = 'localhost'
+
+  # 변경 후 (모든 인터페이스에서 수신)
+  listen_addresses = '*'
+
+  2. pg_hba.conf — 원격 접속 허용
+
+  같은 data\ 폴더 안의 pg_hba.conf 맨 아래에 추가:
+
+  # 같은 로컬 네트워크(예: 192.168.1.x)에서 접속 허용
+  host    all    all    192.168.0.0/16    scram-sha-256
+
+  ▎ IP 대역은 실제 공유기 대역에 맞게 조정하세요. 0.0.0.0/0으로 하면 모든 IP 허용이나 비추천.
+
+  3. PostgreSQL 재시작
+
+  Restart-Service postgresql*
+
+  4. Windows 방화벽에서 포트 5432 열기
+
+  New-NetFirewallRule -DisplayName "PostgreSQL" -Direction Inbound -Protocol TCP -LocalPort 5432
+  -Action Allow
+
+  5. 다른 PC의 .env.development 설정
+
+  이 PC의 로컬 IP를 확인하고 (ipconfig로 확인):
+
+  DB_HOST=192.168.x.x   # 서버 PC의 IP
+  DB_PORT=5432
+  DB_USER=postgres
+  DB_PASSWORD=your_password
+  DB_NAME=myapp_dev
+
+  ---
+  DB_PASSWORD를 .env.development에 실제 비밀번호로 채워주세요.

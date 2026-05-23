@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>test 테이블 CRUD</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; padding: 2rem; }
+    h1 { font-size: 1.6rem; margin-bottom: 1.5rem; }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card h2 { font-size: 1rem; margin-bottom: 0.75rem; color: #555; }
+
+    .row { display: flex; gap: 0.5rem; }
+    input[type="text"] {
+      flex: 1;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    input[type="text"]:focus { outline: none; border-color: #4f8ef7; }
+
+    button {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    button:hover { opacity: .85; }
+    .btn-primary { background: #4f8ef7; color: #fff; }
+    .btn-edit    { background: #f0a500; color: #fff; font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+    .btn-delete  { background: #e74c3c; color: #fff; font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+    .btn-save    { background: #27ae60; color: #fff; font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+    .btn-cancel  { background: #aaa;    color: #fff; font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid #eee; font-size: 0.95rem; }
+    th { background: #f8f9fb; font-weight: 600; color: #555; }
+    tr:hover td { background: #fafbff; }
+    .actions { display: flex; gap: 0.4rem; }
+
+    #toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      background: #333; color: #fff;
+      padding: 0.6rem 1.1rem;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      opacity: 0;
+      transition: opacity .3s;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+
+    .empty { color: #999; font-size: 0.9rem; padding: 1rem 0; }
+  </style>
+</head>
+<body>
+
+<h1>Supabase · test 테이블 CRUD</h1>
+
+<!-- Create -->
+<div class="card">
+  <h2>새 항목 추가</h2>
+  <div class="row">
+    <input type="text" id="newText" placeholder="text 값을 입력하세요" />
+    <button class="btn-primary" onclick="createItem()">추가</button>
+  </div>
+</div>
+
+<!-- Read -->
+<div class="card">
+  <h2>전체 목록 <span id="count" style="color:#999;font-weight:400"></span></h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:80px">id</th>
+        <th>text</th>
+        <th style="width:140px">작업</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+  <p id="emptyMsg" class="empty" style="display:none">데이터가 없습니다.</p>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const API = '/api/test';
+
+  async function apiFetch(url, options = {}) {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+    if (res.status === 204) return null;
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || res.statusText);
+    return body;
+  }
+
+  function toast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.background = isError ? '#e74c3c' : '#333';
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  async function loadItems() {
+    try {
+      const data = await apiFetch(API);
+      render(data);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  function render(data) {
+    const tbody = document.getElementById('tableBody');
+    const emptyMsg = document.getElementById('emptyMsg');
+    const count = document.getElementById('count');
+    count.textContent = `(${data.length}건)`;
+    tbody.innerHTML = '';
+    emptyMsg.style.display = data.length ? 'none' : '';
+
+    data.forEach(row => {
+      const tr = document.createElement('tr');
+      tr.dataset.id = row.id;
+      tr.innerHTML = `
+        <td>${row.id}</td>
+        <td class="cell-text">${escHtml(row.text ?? '')}</td>
+        <td class="actions">
+          <button class="btn-edit" onclick="startEdit(${row.id}, this)">수정</button>
+          <button class="btn-delete" onclick="deleteItem(${row.id})">삭제</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function createItem() {
+    const input = document.getElementById('newText');
+    const text = input.value.trim();
+    if (!text) { toast('text를 입력하세요.', true); return; }
+    try {
+      await apiFetch(API, { method: 'POST', body: JSON.stringify({ text }) });
+      input.value = '';
+      toast('추가되었습니다.');
+      loadItems();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  function startEdit(id, btn) {
+    const tr = document.querySelector(`tr[data-id="${id}"]`);
+    const cellText = tr.querySelector('.cell-text');
+    const current = cellText.textContent;
+    cellText.innerHTML = `<input type="text" class="edit-input" value="${escAttr(current)}" style="width:100%;padding:0.3rem 0.5rem;border:1px solid #ccc;border-radius:4px;">`;
+    const actionsCell = tr.querySelector('.actions');
+    actionsCell.innerHTML = `
+      <button class="btn-save" onclick="saveEdit(${id})">저장</button>
+      <button class="btn-cancel" onclick="loadItems()">취소</button>`;
+    tr.querySelector('.edit-input').focus();
+  }
+
+  async function saveEdit(id) {
+    const tr = document.querySelector(`tr[data-id="${id}"]`);
+    const text = tr.querySelector('.edit-input').value.trim();
+    if (!text) { toast('text를 입력하세요.', true); return; }
+    try {
+      await apiFetch(`${API}/${id}`, { method: 'PUT', body: JSON.stringify({ text }) });
+      toast('수정되었습니다.');
+      loadItems();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function deleteItem(id) {
+    if (!confirm(`id=${id} 행을 삭제하시겠습니까?`)) return;
+    try {
+      await apiFetch(`${API}/${id}`, { method: 'DELETE' });
+      toast('삭제되었습니다.');
+      loadItems();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  // XSS 방지
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function escAttr(str) {
+    return str.replace(/"/g, '&quot;');
+  }
+
+  // 엔터키로 추가
+  document.getElementById('newText').addEventListener('keydown', e => {
+    if (e.key === 'Enter') createItem();
+  });
+
+  loadItems();
+</script>
+</body>
+</html>
